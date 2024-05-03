@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
 	"os"
 	"os/exec"
 	"runtime"
@@ -16,7 +17,6 @@ import (
 	"github.com/aws/aws-sdk-go/aws/credentials"
 	"github.com/aws/aws-sdk-go/aws/session"
 	"github.com/aws/aws-sdk-go/service/sso"
-	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
 	"github.com/aws/aws-sdk-go/service/ssooidc"
 	"github.com/aws/aws-sdk-go/service/ssooidc/ssooidciface"
 	"go.uber.org/zap"
@@ -90,7 +90,13 @@ func (i Time) Now() time.Time {
 //		 STARTURL (?)
 //	  ?ClientInfo/TokenFile?
 // TODO: simplifiy/localize interfaces (ssooidciface.SSOOIDCAPI and ssoiface.SSOAPI)
-func InitClients(region string) (ssooidciface.SSOOIDCAPI, ssoiface.SSOAPI) {
+
+type SSOClient struct {
+	SsoClient  ssoiface.SSOAPI
+	OidcClient ssooidciface.SSOOIDCAPI
+}
+
+func NewSSOClient(region string) *SSOClient {
 	sess := session.Must(session.NewSession(&aws.Config{
 		Region:      aws.String(region),
 		Credentials: credentials.AnonymousCredentials},
@@ -98,9 +104,23 @@ func InitClients(region string) (ssooidciface.SSOOIDCAPI, ssoiface.SSOAPI) {
 
 	oidcClient := ssooidc.New(sess, aws.NewConfig().WithRegion(region))
 	ssoClient := sso.New(sess, aws.NewConfig().WithRegion(region))
-
-	return oidcClient, ssoClient
+	return &SSOClient{
+		SsoClient:  ssoClient,
+		OidcClient: oidcClient,
+	}
 }
+
+//func InitClients(region string) (ssooidciface.SSOOIDCAPI, ssoiface.SSOAPI) {
+//	sess := session.Must(session.NewSession(&aws.Config{
+//		Region:      aws.String(region),
+//		Credentials: credentials.AnonymousCredentials},
+//	))
+//
+//	oidcClient := ssooidc.New(sess, aws.NewConfig().WithRegion(region))
+//	ssoClient := sso.New(sess, aws.NewConfig().WithRegion(region))
+//
+//	return oidcClient, ssoClient
+//}
 
 // TODO: does this belong in file_system? Somewhere else?
 // It has not sso_client dependencies. It is used across SSO and Internal.

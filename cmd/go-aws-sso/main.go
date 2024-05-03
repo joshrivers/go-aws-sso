@@ -100,8 +100,9 @@ func main() {
 				initializeLogger(context)
 				checkMandatoryFlags(context)
 				applyForceFlag(context)
-				oidcApi, ssoApi := InitClients(context.String("region"))
-				RefreshCredentials(oidcApi, ssoApi, context)
+				ssoclient := NewSSOClient(context.String("region"))
+				//oidcApi, ssoApi := InitClients(context.String("region"))
+				RefreshCredentials(ssoclient.OidcClient, ssoclient.SsoClient, context)
 				return nil
 			},
 			Before: readConfigFile(initialFlags),
@@ -115,8 +116,9 @@ func main() {
 				initializeLogger(context)
 				checkMandatoryFlags(context)
 				applyForceFlag(context)
-				oidcApi, ssoApi := InitClients(context.String("region"))
-				AssumeDirectly(oidcApi, ssoApi, context)
+				ssoclient := NewSSOClient(context.String("region"))
+				//oidcApi, ssoApi := InitClients(context.String("region"))
+				AssumeDirectly(ssoclient.OidcClient, ssoclient.SsoClient, context)
 				return nil
 			},
 			Before: readConfigFile(initialFlags),
@@ -159,9 +161,10 @@ func main() {
 
 			checkMandatoryFlags(context)
 
-			oidcApi, ssoApi := InitClients(context.String("region"))
+			ssoclient := NewSSOClient(context.String("region"))
+			//oidcApi, ssoApi := InitClients(context.String("region"))
 			applyForceFlag(context)
-			start(oidcApi, ssoApi, context, NewPrompter())
+			start(ssoclient.OidcClient, ssoclient.SsoClient, context, NewPrompter())
 			return nil
 		},
 		Flags:    initialFlags,
