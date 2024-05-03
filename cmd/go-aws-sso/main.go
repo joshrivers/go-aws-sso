@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	. "github.com/theurichde/go-aws-sso/internal/conui"
 	"os"
 	"strings"
 	"time"
@@ -160,7 +161,7 @@ func main() {
 
 			oidcApi, ssoApi := InitClients(context.String("region"))
 			applyForceFlag(context)
-			start(oidcApi, ssoApi, context, Prompter{})
+			start(oidcApi, ssoApi, context, NewPrompter())
 			return nil
 		},
 		Flags:    initialFlags,

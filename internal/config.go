@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"github.com/theurichde/go-aws-sso/internal/conui"
 	"os"
 	"path"
 
@@ -19,11 +20,11 @@ type AppConfig struct {
 	Region   string `yaml:"region"`
 }
 
-func promptStartUrl(prompt Prompt, dfault string) string {
+func promptStartUrl(prompt conui.Prompt, dfault string) string {
 	return prompt.Prompt("SSO Start URL", dfault)
 }
 
-func promptRegion(prompt Prompt) string {
+func promptRegion(prompt conui.Prompt) string {
 	_, region := prompt.Select("Select your AWS Region. Hint: FuzzySearch supported", AwsRegions, func(input string, index int) bool {
 		target := AwsRegions[index]
 		return fuzzy.MatchFold(input, target)
@@ -33,7 +34,7 @@ func promptRegion(prompt Prompt) string {
 
 func GenerateConfigAction(context *cli.Context) error {
 
-	prompter := Prompter{}
+	prompter := conui.NewPrompter()
 	startUrl := context.String("start-url")
 	region := context.String("region")
 
@@ -59,7 +60,7 @@ func EditConfigAction(_ *cli.Context) error {
 
 	config := ReadConfig(ConfigFilePath())
 
-	prompter := Prompter{}
+	prompter := conui.NewPrompter()
 	config.StartUrl = promptStartUrl(prompter, config.StartUrl)
 	config.Region = promptRegion(prompter)
 

@@ -5,6 +5,7 @@ import (
 	"github.com/aws/aws-sdk-go/aws/awserr"
 	"github.com/aws/aws-sdk-go/service/sso"
 	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
+	"github.com/theurichde/go-aws-sso/internal/conui"
 	. "github.com/theurichde/go-aws-sso/pkg/sso"
 	"go.uber.org/zap"
 	"sort"
@@ -12,7 +13,7 @@ import (
 )
 
 // TODO: Differentiate sso_client from UI
-func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector Prompt) *sso.RoleInfo {
+func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector conui.Prompt) *sso.RoleInfo {
 
 	// TODO: implement on sso_client
 	lari := &sso.ListAccountRolesInput{AccountId: accountInfo.AccountId, AccessToken: &clientInformation.AccessToken}
@@ -31,13 +32,13 @@ func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInfo
 	}
 
 	label := "Select your role - Hint: fuzzy search supported. To choose one role directly just enter #{Int}"
-	indexChoice, _ := selector.Select(label, rolesToSelect, fuzzySearchWithPrefixAnchor(rolesToSelect, linePrefix))
+	indexChoice, _ := selector.Select(label, rolesToSelect, conui.FuzzySearchWithPrefixAnchor(rolesToSelect, linePrefix))
 	roleInfo := roles.RoleList[indexChoice]
 	return roleInfo
 }
 
 // TODO: Differentiate sso_client from UI
-func RetrieveAccountInfo(clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
+func RetrieveAccountInfo(clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector conui.Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
 	var maxSize int64 = 1000 // default is 20, but sometimes you have more accounts available ;-)
 	// TODO: use a pager
 	// TODO: implement on sso_client
@@ -63,7 +64,7 @@ func RetrieveAccountInfo(clientInformation ClientInformation, ssoClient ssoiface
 
 	fmt.Println("Hint: fuzzy search supported. To choose one account directly just enter #{Int}.")
 
-	indexChoice, _ := selector.Select("Select your account", accountsToSelect, fuzzySearchWithPrefixAnchor(accountsToSelect, linePrefix))
+	indexChoice, _ := selector.Select("Select your account", accountsToSelect, conui.FuzzySearchWithPrefixAnchor(accountsToSelect, linePrefix))
 
 	fmt.Println()
 

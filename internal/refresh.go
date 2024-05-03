@@ -2,6 +2,7 @@ package internal
 
 import (
 	"encoding/json"
+	"github.com/theurichde/go-aws-sso/internal/conui"
 	"os"
 	"strings"
 	"time"
@@ -39,11 +40,11 @@ func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.S
 	if err != nil {
 		if strings.Contains(err.Error(), "no such file") {
 			zap.S().Info("Nothing to refresh yet")
-			accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, Prompter{})
+			accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, conui.NewPrompter())
 			if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
 				clientInformation, accountInfo = retryWithNewClientCreds(oidcClient, ssoClient, startUrl)
 			}
-			roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, ssoClient, Prompter{})
+			roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, ssoClient, conui.NewPrompter())
 			roleName = roleInfo.RoleName
 			accountId = accountInfo.AccountId
 			SaveUsageInformation(accountInfo, roleInfo)
@@ -69,7 +70,7 @@ func retryWithNewClientCreds(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoif
 	osErr := os.Remove(ClientInfoFileDestination())
 	check(osErr)
 	clientInformation := ProcessClientInformation(oidcClient, startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, Prompter{})
+	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, conui.NewPrompter())
 	check(awsErr)
 	return clientInformation, accountInfo
 }
