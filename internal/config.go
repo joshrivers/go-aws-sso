@@ -11,6 +11,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// TODO: this all needs s separation between UI and config storage
+// TODO: extract native config.json reader/writer
+// TODO: abstract native config.json and .aws/config interoperation
 type AppConfig struct {
 	StartUrl string `yaml:"start-url"`
 	Region   string `yaml:"region"`

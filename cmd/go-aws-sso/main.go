@@ -191,6 +191,7 @@ func readConfigFile(flags []cli.Flag) cli.BeforeFunc {
 	}
 }
 
+// TODO: figure out how to collapse this and AssumeDirectly() into a shared call
 func start(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context, promptSelector Prompt) {
 
 	startUrl := context.String("start-url")
@@ -204,10 +205,12 @@ func start(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, contex
 	roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, ssoClient, promptSelector)
 	SaveUsageInformation(accountInfo, roleInfo)
 
+	// TODO: is this needed if no-persist?
 	rci := &sso.GetRoleCredentialsInput{AccountId: accountInfo.AccountId, RoleName: roleInfo.RoleName, AccessToken: &clientInformation.AccessToken}
 	roleCredentials, err := ssoClient.GetRoleCredentials(rci)
 	check(err)
 
+	// TODO: how to tell don't ask? Send intent to aws-config reciever, not orchestrate the writes here
 	if context.Bool("persist") {
 		template := ProcessPersistedCredentialsTemplate(roleCredentials, context.String("region"))
 		WriteAWSCredentialsFile(&template, context.String("profile"))
@@ -219,6 +222,7 @@ func start(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, contex
 
 }
 
+// TODO: put this together with the sso_client
 func retryWithNewClientCreds(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, startUrl string, promptSelector Prompt) (ClientInformation, *sso.AccountInfo) {
 	err := os.Remove(ClientInfoFileDestination())
 	check(err)

@@ -22,11 +22,15 @@ import (
 	"go.uber.org/zap"
 )
 
+// TODO: provide specific location for constants
 const grantType = "urn:ietf:params:oauth:grant-type:device_code"
 const clientType = "public"
 const clientName = "go-aws-sso"
+
+// TODO: Segregate User output from AWS code
 const lockedAuthFlowMsg = "There is already an authorization flow running. If you think that is wrong, try using --force"
 
+// TODO: Test against live AWS versions list
 var AwsRegions = []string{
 	"us-east-2",
 	"us-east-1",
@@ -68,6 +72,7 @@ type Timer interface {
 	Now() time.Time
 }
 
+// TODO: check this for injection
 type Time struct {
 }
 
@@ -75,6 +80,16 @@ func (i Time) Now() time.Time {
 	return time.Now()
 }
 
+// TODO: sso_client factory
+// Fields:
+//
+//	  SSOCLIENT
+//	  OIDCCLIENT
+//	  TIMER
+//	  LOGGER
+//		 STARTURL (?)
+//	  ?ClientInfo/TokenFile?
+// TODO: simplifiy/localize interfaces (ssooidciface.SSOOIDCAPI and ssoiface.SSOAPI)
 func InitClients(region string) (ssooidciface.SSOOIDCAPI, ssoiface.SSOAPI) {
 	sess := session.Must(session.NewSession(&aws.Config{
 		Region:      aws.String(region),
@@ -87,11 +102,17 @@ func InitClients(region string) (ssooidciface.SSOOIDCAPI, ssoiface.SSOAPI) {
 	return oidcClient, ssoClient
 }
 
+// TODO: does this belong in file_system? Somewhere else?
+// It has not sso_client dependencies. It is used across SSO and Internal.
+// It may be a struct receiver: clientInfoFile.delete(), clientInfoFile.read(), etc.
+// TODO: Research AWSCLI access token file naming formats
 func ClientInfoFileDestination() string {
 	homeDir, _ := os.UserHomeDir()
 	return homeDir + "/.aws/sso/cache/access-token.json"
 }
 
+// TODO: combine with ClientInformation (file these together?)
+// Should use iTimer for testability? (Barely needs it)
 func (ati ClientInformation) isExpired() bool {
 	if ati.AccessTokenExpiresAt.Before(time.Now()) {
 		return true
@@ -103,12 +124,16 @@ func (ati ClientInformation) isExpired() bool {
 // If no ClientInformation is available, it creates new ones and writes this information to disk
 // If the start url is overridden and differs from the previous one, a new Client is registered for the given start url.
 // When the ClientInformation.AccessToken is expired, it starts retrieving a new AccessToken
+// TODO: use sso_client as receiver
+// QUESTION: does sso_client reciever know about starturl? Profile?
+// Does ReadOrCreateToken
 func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl string) ClientInformation {
 	if isAuthorizationFlowLocked() {
 		zap.S().Fatal(lockedAuthFlowMsg)
 	}
 
 	clientInformation, err := ReadClientInformation(ClientInfoFileDestination())
+	// IF READ fails, or if contained data does not match current parameters, rebuild token file
 	if err != nil || clientInformation.StartUrl != startUrl {
 		lockAuthorizationFlow()
 		defer unlockAuthorizationFlow()
@@ -120,6 +145,7 @@ func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl strin
 		clientInformation = *clientInfoPointer
 	} else if clientInformation.isExpired() {
 		if isAuthorizationFlowLocked() {
+			//TODO: should this wait for lock resolution?
 			zap.S().Fatal(lockedAuthFlowMsg)
 		} else {
 			lockAuthorizationFlow()
@@ -131,6 +157,8 @@ func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl strin
 	return clientInformation
 }
 
+// TODO: this and `registerClient` are nearly the same
+// Is this an sso_client function or a token_file function
 func handleOutdatedAccessToken(clientInformation ClientInformation, oidcClient ssooidciface.SSOOIDCAPI, startUrl string) ClientInformation {
 	registerClientOutput := ssooidc.RegisterClientOutput{ClientId: &clientInformation.ClientId, ClientSecret: &clientInformation.ClientSecret}
 	clientInformation.DeviceCode = *startDeviceAuthorization(oidcClient, &registerClientOutput, startUrl).DeviceCode
@@ -140,6 +168,7 @@ func handleOutdatedAccessToken(clientInformation ClientInformation, oidcClient s
 	return *clientInfoPointer
 }
 
+// TODO: this looks a lot like the first line of `handleOutdatedAccessToken` are these methods on token_file?
 func generateCreateTokenInput(clientInformation *ClientInformation) ssooidc.CreateTokenInput {
 	return ssooidc.CreateTokenInput{
 		ClientId:     &clientInformation.ClientId,
@@ -149,6 +178,8 @@ func generateCreateTokenInput(clientInformation *ClientInformation) ssooidc.Crea
 	}
 }
 
+// TODO: this and `handleOutdatedAccessToken` are nearly the same
+// Is this an sso_client function or a token_file function
 func registerClient(oidc ssooidciface.SSOOIDCAPI, startUrl string) *ClientInformation {
 	rci := ssooidc.RegisterClientInput{ClientName: aws.String(clientName), ClientType: aws.String(clientType)}
 	rco, err := oidc.RegisterClient(&rci)
@@ -166,6 +197,8 @@ func registerClient(oidc ssooidciface.SSOOIDCAPI, startUrl string) *ClientInform
 	}
 }
 
+// TODO: seems like an sso_client method
+// where does the browser come from?
 func startDeviceAuthorization(oidc ssooidciface.SSOOIDCAPI, rco *ssooidc.RegisterClientOutput, startUrl string) ssooidc.StartDeviceAuthorizationOutput {
 	sdao, err := oidc.StartDeviceAuthorization(&ssooidc.StartDeviceAuthorizationInput{ClientId: rco.ClientId, ClientSecret: rco.ClientSecret, StartUrl: &startUrl})
 	check(err)
@@ -174,6 +207,10 @@ func startDeviceAuthorization(oidc ssooidciface.SSOOIDCAPI, rco *ssooidc.Registe
 	return *sdao
 }
 
+// TODO: wrap internal / external for BROWSER env variable or Flag
+// These inputs should be coming from the UI layer
+// Is there a browser_opener struct?
+// TODO: to browser_accessor file
 func openUrlInBrowser(url string) {
 	var err error
 
@@ -204,6 +241,7 @@ func openUrlInBrowser(url string) {
 	}
 }
 
+// TODO: to browser_accessor file
 func determineOsName() string {
 	if isWindowsSubsystemForLinuxOS() {
 		return "wsl"
@@ -211,6 +249,7 @@ func determineOsName() string {
 	return runtime.GOOS
 }
 
+// TODO: to browser_accessor file
 // isWindowsSubsystemForLinuxOS determines if the program is running on WSL
 // Returns true if the OS is running in WSL, false if not.
 // see https://github.com/microsoft/WSL/issues/423#issuecomment-844418910
@@ -223,6 +262,10 @@ func isWindowsSubsystemForLinuxOS() bool {
 	return false
 }
 
+// TODO: seems like an sso_client method
+// Waits for token sucess from the browser
+// Crashes the app if the token is not retrieved before timeout
+// QUESTION: What are the other errors?
 func retrieveToken(client ssooidciface.SSOOIDCAPI, timer Timer, info *ClientInformation) *ClientInformation {
 	input := generateCreateTokenInput(info)
 	for {
@@ -267,6 +310,12 @@ func lockAuthorizationFlow() {
 	}
 }
 
+// TODO: this could be better with PID contents
+// see https://pkg.go.dev/github.com/nightlyone/lockfile
+// ErrDeadOwner is interesting
+// Alternatively, the code could just be smarter about killing the lockfile on exit
+// Handling sigint/ctrl-c would help!
+// May need a whole lockfile wrapper struct
 func isAuthorizationFlowLocked() bool {
 	lockBytes, err := os.ReadFile(os.TempDir() + "/go-aws-sso.lock")
 	var pathError *os.PathError

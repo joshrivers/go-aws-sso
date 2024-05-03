@@ -15,6 +15,8 @@ import (
 
 // AssumeDirectly
 // Directly assumes into a certain account and role, bypassing the prompt and interactive selection.
+// TODO: figure out how to collapse this and main.start() into a shared call
+// This one is for the credsprocess mode
 func AssumeDirectly(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context) {
 	startUrl := context.String("start-url")
 	accountId := context.String("account-id")
@@ -46,9 +48,9 @@ func AssumeDirectly(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAP
 		_, err = os.Stdout.Write(bytes)
 		check(err)
 	}
-
 }
 
+// TODO: check SDK for this struct definition
 type CredentialProcessOutput struct {
 	Version         int    `json:"Version"`
 	AccessKeyId     string `json:"AccessKeyId"`

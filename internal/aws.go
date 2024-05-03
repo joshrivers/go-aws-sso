@@ -11,7 +11,10 @@ import (
 	"strconv"
 )
 
+// TODO: Differentiate sso_client from UI
 func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector Prompt) *sso.RoleInfo {
+
+	// TODO: implement on sso_client
 	lari := &sso.ListAccountRolesInput{AccountId: accountInfo.AccountId, AccessToken: &clientInformation.AccessToken}
 	roles, _ := ssoClient.ListAccountRoles(lari)
 
@@ -33,11 +36,16 @@ func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInfo
 	return roleInfo
 }
 
+// TODO: Differentiate sso_client from UI
 func RetrieveAccountInfo(clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
 	var maxSize int64 = 1000 // default is 20, but sometimes you have more accounts available ;-)
+	// TODO: use a pager
+	// TODO: implement on sso_client
 	lai := sso.ListAccountsInput{AccessToken: &clientInformation.AccessToken, MaxResults: &maxSize}
 	accounts, err := ssoClient.ListAccounts(&lai)
 	if err != nil {
+		// TODO: Needs errors.is()?
+		// TODO: what other errors do we want to pss here?
 		if awsError, ok := err.(awserr.RequestFailure); ok {
 			return nil, awsError
 		}

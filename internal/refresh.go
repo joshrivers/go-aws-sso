@@ -20,6 +20,7 @@ type LastUsageInformation struct {
 	Role        string `json:"role"`
 }
 
+// TODO: why is this over here rather than in SSO? (I guess it is internal only? Is there an internal sso_client struct?)
 func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context) {
 
 	startUrl := context.String("start-url")
