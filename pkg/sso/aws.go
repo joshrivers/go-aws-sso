@@ -68,18 +68,6 @@ type ClientInformation struct {
 	StartUrl                string
 }
 
-type Timer interface {
-	Now() time.Time
-}
-
-// TODO: check this for injection
-type Time struct {
-}
-
-func (i Time) Now() time.Time {
-	return time.Now()
-}
-
 // TODO: sso_client factory
 // Fields:
 //
@@ -145,9 +133,9 @@ func (ati ClientInformation) isExpired() bool {
 // If the start url is overridden and differs from the previous one, a new Client is registered for the given start url.
 // When the ClientInformation.AccessToken is expired, it starts retrieving a new AccessToken
 // TODO: use sso_client as receiver
-// QUESTION: does sso_client reciever know about starturl? Profile?
+// QUESTION: does sso_client receiver know about starturl? Profile?
 // Does ReadOrCreateToken
-func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl string) ClientInformation {
+func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation {
 	if isAuthorizationFlowLocked() {
 		zap.S().Fatal(lockedAuthFlowMsg)
 	}
@@ -159,8 +147,8 @@ func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl strin
 		defer unlockAuthorizationFlow()
 		zap.S().Debugf("Encountered error while reading client information: %s", err)
 		var clientInfoPointer *ClientInformation
-		clientInfoPointer = registerClient(oidcClient, startUrl)
-		clientInfoPointer = retrieveToken(oidcClient, Time{}, clientInfoPointer)
+		clientInfoPointer = registerClient(sc.OidcClient, startUrl)
+		clientInfoPointer = retrieveToken(sc.OidcClient, Time{}, clientInfoPointer)
 		WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 		clientInformation = *clientInfoPointer
 	} else if clientInformation.isExpired() {
@@ -171,7 +159,7 @@ func ProcessClientInformation(oidcClient ssooidciface.SSOOIDCAPI, startUrl strin
 			lockAuthorizationFlow()
 			defer unlockAuthorizationFlow()
 			zap.S().Info("AccessToken expired. Start retrieving a new AccessToken")
-			clientInformation = handleOutdatedAccessToken(clientInformation, oidcClient, startUrl)
+			clientInformation = handleOutdatedAccessToken(clientInformation, sc.OidcClient, startUrl)
 		}
 	}
 	return clientInformation

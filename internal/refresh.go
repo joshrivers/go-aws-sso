@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go/service/sso"
-	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
-	"github.com/aws/aws-sdk-go/service/ssooidc/ssooidciface"
 	. "github.com/theurichde/go-aws-sso/pkg/sso"
 	"github.com/urfave/cli/v2"
 	"go.uber.org/zap"
@@ -22,12 +20,12 @@ type LastUsageInformation struct {
 }
 
 // TODO: why is this over here rather than in SSO? (I guess it is internal only? Is there an internal sso_client struct?)
-func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context) {
+func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 
 	startUrl := context.String("start-url")
 	clientInformation, err := ReadClientInformation(ClientInfoFileDestination())
 	if err != nil || clientInformation.StartUrl != startUrl {
-		clientInformation = ProcessClientInformation(oidcClient, startUrl)
+		clientInformation = sc.ProcessClientInformation(startUrl)
 	}
 
 	zap.S().Infof("Using Start URL %s", clientInformation.StartUrl)
@@ -40,11 +38,11 @@ func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.S
 	if err != nil {
 		if strings.Contains(err.Error(), "no such file") {
 			zap.S().Info("Nothing to refresh yet")
-			accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, conui.NewPrompter())
+			accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, conui.NewPrompter())
 			if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
-				clientInformation, accountInfo = retryWithNewClientCreds(oidcClient, ssoClient, startUrl)
+				clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl)
 			}
-			roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, ssoClient, conui.NewPrompter())
+			roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, sc.SsoClient, conui.NewPrompter())
 			roleName = roleInfo.RoleName
 			accountId = accountInfo.AccountId
 			SaveUsageInformation(accountInfo, roleInfo)
@@ -55,7 +53,7 @@ func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.S
 	}
 
 	rci := &sso.GetRoleCredentialsInput{AccountId: accountId, RoleName: roleName, AccessToken: &clientInformation.AccessToken}
-	roleCredentials, err := ssoClient.GetRoleCredentials(rci)
+	roleCredentials, err := sc.SsoClient.GetRoleCredentials(rci)
 	check(err)
 
 	template := ProcessPersistedCredentialsTemplate(roleCredentials, context.String("region"))
@@ -66,11 +64,11 @@ func RefreshCredentials(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.S
 	zap.S().Infof("Credentials expire at: %s\n", time.Unix(*roleCredentials.RoleCredentials.Expiration/1000, 0))
 }
 
-func retryWithNewClientCreds(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, startUrl string) (ClientInformation, *sso.AccountInfo) {
+func retryWithNewClientCreds(sc *SSOClient, startUrl string) (ClientInformation, *sso.AccountInfo) {
 	osErr := os.Remove(ClientInfoFileDestination())
 	check(osErr)
-	clientInformation := ProcessClientInformation(oidcClient, startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, conui.NewPrompter())
+	clientInformation := sc.ProcessClientInformation(startUrl)
+	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, conui.NewPrompter())
 	check(awsErr)
 	return clientInformation, accountInfo
 }

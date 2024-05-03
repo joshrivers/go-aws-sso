@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go/service/sso"
-	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
-	"github.com/aws/aws-sdk-go/service/ssooidc/ssooidciface"
 	. "github.com/theurichde/go-aws-sso/internal"
 	. "github.com/theurichde/go-aws-sso/pkg/sso"
 	"github.com/urfave/cli/v2"
@@ -102,7 +100,7 @@ func main() {
 				applyForceFlag(context)
 				ssoclient := NewSSOClient(context.String("region"))
 				//oidcApi, ssoApi := InitClients(context.String("region"))
-				RefreshCredentials(ssoclient.OidcClient, ssoclient.SsoClient, context)
+				RefreshCredentials(ssoclient, context)
 				return nil
 			},
 			Before: readConfigFile(initialFlags),
@@ -118,7 +116,7 @@ func main() {
 				applyForceFlag(context)
 				ssoclient := NewSSOClient(context.String("region"))
 				//oidcApi, ssoApi := InitClients(context.String("region"))
-				AssumeDirectly(ssoclient.OidcClient, ssoclient.SsoClient, context)
+				AssumeDirectly(ssoclient, context)
 				return nil
 			},
 			Before: readConfigFile(initialFlags),
@@ -164,7 +162,7 @@ func main() {
 			ssoclient := NewSSOClient(context.String("region"))
 			//oidcApi, ssoApi := InitClients(context.String("region"))
 			applyForceFlag(context)
-			start(ssoclient.OidcClient, ssoclient.SsoClient, context, NewPrompter())
+			start(ssoclient, context, NewPrompter())
 			return nil
 		},
 		Flags:    initialFlags,
@@ -196,22 +194,22 @@ func readConfigFile(flags []cli.Flag) cli.BeforeFunc {
 }
 
 // TODO: figure out how to collapse this and AssumeDirectly() into a shared call
-func start(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context, promptSelector Prompt) {
+func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 
 	startUrl := context.String("start-url")
-	clientInformation := ProcessClientInformation(oidcClient, startUrl)
+	clientInformation := sc.ProcessClientInformation(startUrl)
 
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, promptSelector)
+	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, promptSelector)
 	if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
-		clientInformation, accountInfo = retryWithNewClientCreds(oidcClient, ssoClient, startUrl, promptSelector)
+		clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl, promptSelector)
 	}
 
-	roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, ssoClient, promptSelector)
+	roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, sc.SsoClient, promptSelector)
 	SaveUsageInformation(accountInfo, roleInfo)
 
 	// TODO: is this needed if no-persist?
 	rci := &sso.GetRoleCredentialsInput{AccountId: accountInfo.AccountId, RoleName: roleInfo.RoleName, AccessToken: &clientInformation.AccessToken}
-	roleCredentials, err := ssoClient.GetRoleCredentials(rci)
+	roleCredentials, err := sc.SsoClient.GetRoleCredentials(rci)
 	check(err)
 
 	// TODO: how to tell don't ask? Send intent to aws-config reciever, not orchestrate the writes here
@@ -227,11 +225,11 @@ func start(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, contex
 }
 
 // TODO: put this together with the sso_client
-func retryWithNewClientCreds(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, startUrl string, promptSelector Prompt) (ClientInformation, *sso.AccountInfo) {
+func retryWithNewClientCreds(sc *SSOClient, startUrl string, promptSelector Prompt) (ClientInformation, *sso.AccountInfo) {
 	err := os.Remove(ClientInfoFileDestination())
 	check(err)
-	clientInformation := ProcessClientInformation(oidcClient, startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, ssoClient, promptSelector)
+	clientInformation := sc.ProcessClientInformation(startUrl)
+	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, promptSelector)
 	check(awsErr)
 	return clientInformation, accountInfo
 }

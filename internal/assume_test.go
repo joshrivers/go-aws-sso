@@ -98,7 +98,8 @@ func TestAssumeDirectly(t *testing.T) {
 	flagSet.Bool("persist", true, "")
 	ctx := cli.NewContext(nil, flagSet, nil)
 
-	AssumeDirectly(oidcClient, ssoClient, ctx)
+	tsc := &SSOClient{SsoClient: ssoClient, OidcClient: oidcClient}
+	AssumeDirectly(tsc, ctx)
 
 	content, _ := os.ReadFile(CredentialsFilePath)
 	got := string(content)

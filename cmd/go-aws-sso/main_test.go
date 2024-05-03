@@ -150,7 +150,8 @@ func Test_start(t *testing.T) {
 
 	selector := mockPromptUISelector{}
 
-	start(oidcClient, ssoClient, newContext, selector)
+	tsc := &SSOClient{SsoClient: ssoClient, OidcClient: oidcClient}
+	start(tsc, newContext, selector)
 
 	content, _ := os.ReadFile(CredentialsFilePath)
 	got := string(content)

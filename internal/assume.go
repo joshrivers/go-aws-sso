@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go/service/sso"
-	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
-	"github.com/aws/aws-sdk-go/service/ssooidc/ssooidciface"
 	. "github.com/theurichde/go-aws-sso/pkg/sso"
 	"github.com/urfave/cli/v2"
 	"go.uber.org/zap"
@@ -17,13 +15,13 @@ import (
 // Directly assumes into a certain account and role, bypassing the prompt and interactive selection.
 // TODO: figure out how to collapse this and main.start() into a shared call
 // This one is for the credsprocess mode
-func AssumeDirectly(oidcClient ssooidciface.SSOOIDCAPI, ssoClient ssoiface.SSOAPI, context *cli.Context) {
+func AssumeDirectly(sc *SSOClient, context *cli.Context) {
 	startUrl := context.String("start-url")
 	accountId := context.String("account-id")
 	roleName := context.String("role-name")
-	clientInformation := ProcessClientInformation(oidcClient, startUrl)
+	clientInformation := sc.ProcessClientInformation(startUrl)
 	rci := &sso.GetRoleCredentialsInput{AccountId: &accountId, RoleName: &roleName, AccessToken: &clientInformation.AccessToken}
-	roleCredentials, err := ssoClient.GetRoleCredentials(rci)
+	roleCredentials, err := sc.SsoClient.GetRoleCredentials(rci)
 	check(err)
 
 	if context.Bool("persist") {
