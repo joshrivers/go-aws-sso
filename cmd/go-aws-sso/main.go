@@ -199,7 +199,7 @@ func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 	startUrl := context.String("start-url")
 	clientInformation := sc.ProcessClientInformation(startUrl)
 
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, promptSelector)
+	accountInfo, awsErr := RetrieveAccountInfo(sc, promptSelector)
 	if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
 		clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl, promptSelector)
 	}
@@ -229,7 +229,7 @@ func retryWithNewClientCreds(sc *SSOClient, startUrl string, promptSelector Prom
 	err := os.Remove(ClientInfoFileDestination())
 	check(err)
 	clientInformation := sc.ProcessClientInformation(startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, promptSelector)
+	accountInfo, awsErr := RetrieveAccountInfo(sc, promptSelector)
 	check(awsErr)
 	return clientInformation, accountInfo
 }

@@ -38,7 +38,7 @@ func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 	if err != nil {
 		if strings.Contains(err.Error(), "no such file") {
 			zap.S().Info("Nothing to refresh yet")
-			accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, conui.NewPrompter())
+			accountInfo, awsErr := RetrieveAccountInfo(sc, conui.NewPrompter())
 			if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
 				clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl)
 			}
@@ -68,7 +68,7 @@ func retryWithNewClientCreds(sc *SSOClient, startUrl string) (ClientRegistration
 	osErr := os.Remove(ClientInfoFileDestination())
 	check(osErr)
 	clientInformation := sc.ProcessClientInformation(startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(clientInformation, sc.SsoClient, conui.NewPrompter())
+	accountInfo, awsErr := RetrieveAccountInfo(sc, conui.NewPrompter())
 	check(awsErr)
 	return clientInformation, accountInfo
 }

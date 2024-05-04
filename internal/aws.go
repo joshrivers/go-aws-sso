@@ -38,12 +38,12 @@ func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientRegi
 }
 
 // TODO: Differentiate sso_client from UI
-func RetrieveAccountInfo(clientInformation ClientRegistration, ssoClient ssoiface.SSOAPI, selector conui.Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
+func RetrieveAccountInfo(sc *SSOClient, selector conui.Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
 	var maxSize int64 = 1000 // default is 20, but sometimes you have more accounts available ;-)
 	// TODO: use a pager
 	// TODO: implement on sso_client
-	lai := sso.ListAccountsInput{AccessToken: &clientInformation.AccessToken, MaxResults: &maxSize}
-	accounts, err := ssoClient.ListAccounts(&lai)
+	lai := sso.ListAccountsInput{AccessToken: &sc.RegistrationState.AccessToken, MaxResults: &maxSize}
+	accounts, err := sc.SsoClient.ListAccounts(&lai)
 	if err != nil {
 		// TODO: Needs errors.is()?
 		// TODO: what other errors do we want to pss here?
