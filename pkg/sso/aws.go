@@ -1,15 +1,10 @@
 package sso
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
 	"os"
-	"os/exec"
-	"runtime"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -215,61 +210,6 @@ func (sc *SSOClient) startDeviceAuthorization(rco *ssooidc.RegisterClientOutput,
 	return *sdao
 }
 
-// TODO: wrap internal / external for BROWSER env variable or Flag
-// These inputs should be coming from the UI layer
-// Is there a browser_opener struct?
-// TODO: to browser_accessor file
-func openUrlInBrowser(url string) {
-	var err error
-
-	if env, ok := os.LookupEnv("BROWSER"); ok {
-		zap.S().Debugf("using BROWSER environment variable: %s", env)
-		err = exec.Command(env, url).Start()
-		if err != nil {
-			zap.S().Fatalf("error while opening browser: %s", err)
-		}
-		return
-	}
-
-	osName := determineOsName()
-	switch osName {
-	case "linux":
-		err = exec.Command("xdg-open", url).Start()
-	case "windows":
-		err = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	case "darwin":
-		err = exec.Command("open", url).Start()
-	case "wsl":
-		err = exec.Command("wslview", url).Start()
-	default:
-		err = fmt.Errorf("could not open %s - unsupported platform. Please open the URL manually or use the BROWSER environemnt variable to point to your browser", url)
-	}
-	if err != nil {
-		zap.S().Error(err)
-	}
-}
-
-// TODO: to browser_accessor file
-func determineOsName() string {
-	if isWindowsSubsystemForLinuxOS() {
-		return "wsl"
-	}
-	return runtime.GOOS
-}
-
-// TODO: to browser_accessor file
-// isWindowsSubsystemForLinuxOS determines if the program is running on WSL
-// Returns true if the OS is running in WSL, false if not.
-// see https://github.com/microsoft/WSL/issues/423#issuecomment-844418910
-func isWindowsSubsystemForLinuxOS() bool {
-	bytes, err := os.ReadFile("/proc/sys/kernel/osrelease")
-	if err == nil {
-		osInfo := strings.ToLower(string(bytes))
-		return strings.Contains(osInfo, "wsl")
-	}
-	return false
-}
-
 // TODO: seems like an sso_client method
 // Waits for token sucess from the browser
 // Crashes the app if the token is not retrieved before timeout
@@ -295,51 +235,4 @@ func retrieveToken(client ssooidciface.SSOOIDCAPI, timer Timer, info *ClientInfo
 			return info
 		}
 	}
-}
-
-type lockfile struct {
-	LockTime time.Time `json:"lockTime"`
-}
-
-func unlockAuthorizationFlow() {
-	_ = os.Remove(os.TempDir() + "/go-aws-sso.lock")
-}
-
-func lockAuthorizationFlow() {
-	lf := lockfile{LockTime: time.Now()}
-	lockBytes, err := json.Marshal(lf)
-	if err != nil {
-		zap.S().Error("Something went wrong while marshalling the temporary lock file", err)
-	}
-
-	err = os.WriteFile(os.TempDir()+"/go-aws-sso.lock", lockBytes, 0644)
-	if err != nil {
-		zap.S().Error("Something went wrong writing the temporary lock file", err)
-	}
-}
-
-// TODO: this could be better with PID contents
-// see https://pkg.go.dev/github.com/nightlyone/lockfile
-// ErrDeadOwner is interesting
-// Alternatively, the code could just be smarter about killing the lockfile on exit
-// Handling sigint/ctrl-c would help!
-// May need a whole lockfile wrapper struct
-func isAuthorizationFlowLocked() bool {
-	lockBytes, err := os.ReadFile(os.TempDir() + "/go-aws-sso.lock")
-	var pathError *os.PathError
-	if err != nil {
-		if errors.As(err, &pathError) {
-			zap.S().Debug("No lock file found")
-			return false
-		}
-		zap.S().Error("Something went wrong while reading the temporary lock file", err)
-	}
-	lf := lockfile{}
-	err = json.Unmarshal(lockBytes, &lf)
-	if err != nil {
-		zap.S().Error("Something went wrong while unmarshalling the temporary lock file", err)
-		return false
-	}
-
-	return time.Now().Before(lf.LockTime.Add(time.Minute))
 }
