@@ -147,7 +147,7 @@ func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation
 		defer unlockAuthorizationFlow()
 		zap.S().Debugf("Encountered error while reading client information: %s", err)
 		var clientInfoPointer *ClientInformation
-		clientInfoPointer = registerClient(sc.OidcClient, startUrl)
+		clientInfoPointer = sc.registerClient(startUrl)
 		clientInfoPointer = retrieveToken(sc.OidcClient, Time{}, clientInfoPointer)
 		WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 		clientInformation = *clientInfoPointer
@@ -159,7 +159,7 @@ func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation
 			lockAuthorizationFlow()
 			defer unlockAuthorizationFlow()
 			zap.S().Info("AccessToken expired. Start retrieving a new AccessToken")
-			clientInformation = handleOutdatedAccessToken(clientInformation, sc.OidcClient, startUrl)
+			clientInformation = sc.handleOutdatedAccessToken(clientInformation, startUrl)
 		}
 	}
 	return clientInformation
@@ -167,11 +167,11 @@ func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation
 
 // TODO: this and `registerClient` are nearly the same
 // Is this an sso_client function or a token_file function
-func handleOutdatedAccessToken(clientInformation ClientInformation, oidcClient ssooidciface.SSOOIDCAPI, startUrl string) ClientInformation {
+func (sc *SSOClient) handleOutdatedAccessToken(clientInformation ClientInformation, startUrl string) ClientInformation {
 	registerClientOutput := ssooidc.RegisterClientOutput{ClientId: &clientInformation.ClientId, ClientSecret: &clientInformation.ClientSecret}
-	clientInformation.DeviceCode = *startDeviceAuthorization(oidcClient, &registerClientOutput, startUrl).DeviceCode
+	clientInformation.DeviceCode = *sc.startDeviceAuthorization(&registerClientOutput, startUrl).DeviceCode
 	var clientInfoPointer *ClientInformation
-	clientInfoPointer = retrieveToken(oidcClient, Time{}, &clientInformation)
+	clientInfoPointer = retrieveToken(sc.OidcClient, Time{}, &clientInformation)
 	WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 	return *clientInfoPointer
 }
@@ -188,12 +188,12 @@ func generateCreateTokenInput(clientInformation *ClientInformation) ssooidc.Crea
 
 // TODO: this and `handleOutdatedAccessToken` are nearly the same
 // Is this an sso_client function or a token_file function
-func registerClient(oidc ssooidciface.SSOOIDCAPI, startUrl string) *ClientInformation {
+func (sc *SSOClient) registerClient(startUrl string) *ClientInformation {
 	rci := ssooidc.RegisterClientInput{ClientName: aws.String(clientName), ClientType: aws.String(clientType)}
-	rco, err := oidc.RegisterClient(&rci)
+	rco, err := sc.OidcClient.RegisterClient(&rci)
 	check(err)
 
-	sdao := startDeviceAuthorization(oidc, rco, startUrl)
+	sdao := sc.startDeviceAuthorization(rco, startUrl)
 
 	return &ClientInformation{
 		ClientId:                *rco.ClientId,
@@ -207,8 +207,8 @@ func registerClient(oidc ssooidciface.SSOOIDCAPI, startUrl string) *ClientInform
 
 // TODO: seems like an sso_client method
 // where does the browser come from?
-func startDeviceAuthorization(oidc ssooidciface.SSOOIDCAPI, rco *ssooidc.RegisterClientOutput, startUrl string) ssooidc.StartDeviceAuthorizationOutput {
-	sdao, err := oidc.StartDeviceAuthorization(&ssooidc.StartDeviceAuthorizationInput{ClientId: rco.ClientId, ClientSecret: rco.ClientSecret, StartUrl: &startUrl})
+func (sc *SSOClient) startDeviceAuthorization(rco *ssooidc.RegisterClientOutput, startUrl string) ssooidc.StartDeviceAuthorizationOutput {
+	sdao, err := sc.OidcClient.StartDeviceAuthorization(&ssooidc.StartDeviceAuthorizationInput{ClientId: rco.ClientId, ClientSecret: rco.ClientSecret, StartUrl: &startUrl})
 	check(err)
 	zap.S().Warnf("Please verify your client request: %s", *sdao.VerificationUriComplete)
 	openUrlInBrowser(*sdao.VerificationUriComplete)
