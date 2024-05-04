@@ -46,7 +46,11 @@ func Test_retrieveToken(t *testing.T) {
 			AccessToken: &at,
 		}}
 
-		got := retrieveToken(mockClient, mockTime, &ClientInformation{})
+		tsc := SSOClient{
+			SsoClient:  nil,
+			OidcClient: mockClient,
+		}
+		got := tsc.retrieveToken(mockTime, &ClientInformation{})
 
 		if !reflect.DeepEqual(*got, want) {
 			t.Errorf("retrieveToken() = got %v, want %v", *got, want)

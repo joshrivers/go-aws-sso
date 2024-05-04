@@ -101,7 +101,7 @@ func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation
 		zap.S().Debugf("Encountered error while reading client information: %s", err)
 		var clientInfoPointer *ClientInformation
 		clientInfoPointer = sc.registerClient(startUrl)
-		clientInfoPointer = retrieveToken(sc.OidcClient, Time{}, clientInfoPointer)
+		clientInfoPointer = sc.retrieveToken(Time{}, clientInfoPointer)
 		WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 		clientInformation = *clientInfoPointer
 	} else if clientInformation.isExpired() {
@@ -124,7 +124,7 @@ func (sc *SSOClient) handleOutdatedAccessToken(clientInformation ClientInformati
 	registerClientOutput := ssooidc.RegisterClientOutput{ClientId: &clientInformation.ClientId, ClientSecret: &clientInformation.ClientSecret}
 	clientInformation.DeviceCode = *sc.startDeviceAuthorization(&registerClientOutput, startUrl).DeviceCode
 	var clientInfoPointer *ClientInformation
-	clientInfoPointer = retrieveToken(sc.OidcClient, Time{}, &clientInformation)
+	clientInfoPointer = sc.retrieveToken(Time{}, &clientInformation)
 	WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 	return *clientInfoPointer
 }
@@ -162,10 +162,10 @@ func (sc *SSOClient) startDeviceAuthorization(rco *ssooidc.RegisterClientOutput,
 // Waits for token sucess from the browser
 // Crashes the app if the token is not retrieved before timeout
 // QUESTION: What are the other errors?
-func retrieveToken(client ssooidciface.SSOOIDCAPI, timer Timer, info *ClientInformation) *ClientInformation {
+func (sc *SSOClient) retrieveToken(timer Timer, info *ClientInformation) *ClientInformation {
 	input := generateCreateTokenInput(info)
 	for {
-		cto, err := client.CreateToken(&input)
+		cto, err := sc.OidcClient.CreateToken(&input)
 		if err != nil {
 			var awsErr awserr.Error
 			if errors.As(err, &awsErr) {
