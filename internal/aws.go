@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/aws/aws-sdk-go/aws/awserr"
 	"github.com/aws/aws-sdk-go/service/sso"
-	"github.com/aws/aws-sdk-go/service/sso/ssoiface"
 	"github.com/theurichde/go-aws-sso/internal/conui"
 	. "github.com/theurichde/go-aws-sso/pkg/sso"
 	"go.uber.org/zap"
@@ -13,11 +12,11 @@ import (
 )
 
 // TODO: Differentiate sso_client from UI
-func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientRegistration, ssoClient ssoiface.SSOAPI, selector conui.Prompt) *sso.RoleInfo {
+func RetrieveRoleInfo(accountInfo *sso.AccountInfo, sc *SSOClient, selector conui.Prompt) *sso.RoleInfo {
 
 	// TODO: implement on sso_client
-	lari := &sso.ListAccountRolesInput{AccountId: accountInfo.AccountId, AccessToken: &clientInformation.AccessToken}
-	roles, _ := ssoClient.ListAccountRoles(lari)
+	lari := &sso.ListAccountRolesInput{AccountId: accountInfo.AccountId, AccessToken: &sc.RegistrationState.AccessToken}
+	roles, _ := sc.SsoClient.ListAccountRoles(lari)
 
 	if len(roles.RoleList) == 1 {
 		zap.S().Infof("Only one role available. Selected role: %s\n", *roles.RoleList[0].RoleName)

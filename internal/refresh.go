@@ -42,7 +42,7 @@ func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 			if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
 				clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl)
 			}
-			roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, sc.SsoClient, conui.NewPrompter())
+			roleInfo := RetrieveRoleInfo(accountInfo, sc, conui.NewPrompter())
 			roleName = roleInfo.RoleName
 			accountId = accountInfo.AccountId
 			SaveUsageInformation(accountInfo, roleInfo)

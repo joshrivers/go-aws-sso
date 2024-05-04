@@ -204,7 +204,7 @@ func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 		clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl, promptSelector)
 	}
 
-	roleInfo := RetrieveRoleInfo(accountInfo, clientInformation, sc.SsoClient, promptSelector)
+	roleInfo := RetrieveRoleInfo(accountInfo, sc, promptSelector)
 	SaveUsageInformation(accountInfo, roleInfo)
 
 	// TODO: is this needed if no-persist?
