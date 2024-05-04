@@ -39,7 +39,7 @@ func Test_retrieveToken(t *testing.T) {
 
 	mockTime := mockTime{}
 	at := "accessToken"
-	want := ClientInformation{AccessToken: at, AccessTokenExpiresAt: mockTime.Now().Add(time.Hour*8 - time.Minute*5)}
+	want := ClientRegistration{AccessToken: at, AccessTokenExpiresAt: mockTime.Now().Add(time.Hour*8 - time.Minute*5)}
 
 	t.Run("foobar", func(t *testing.T) {
 		mockClient := MockSSOOIDCClient{CreateTokenOutput: ssooidc.CreateTokenOutput{
@@ -47,10 +47,11 @@ func Test_retrieveToken(t *testing.T) {
 		}}
 
 		tsc := SSOClient{
-			SsoClient:  nil,
-			OidcClient: mockClient,
+			SsoClient:         nil,
+			OidcClient:        mockClient,
+			RegistrationState: &ClientRegistration{},
 		}
-		got := tsc.retrieveToken(mockTime, &ClientInformation{})
+		got := tsc.retrieveToken(mockTime)
 
 		if !reflect.DeepEqual(*got, want) {
 			t.Errorf("retrieveToken() = got %v, want %v", *got, want)
@@ -86,7 +87,7 @@ func TestClientInformation_isExpired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ati := ClientInformation{
+			ati := ClientRegistration{
 				AccessTokenExpiresAt: tt.fields.AccessTokenExpiresAt,
 			}
 			if got := ati.isExpired(); got != tt.want {

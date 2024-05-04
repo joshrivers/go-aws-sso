@@ -129,15 +129,15 @@ func isFileOrFolderExisting(target string) bool {
 }
 
 // TODO: ClientInfoFile.READ()
-func ReadClientInformation(file string) (ClientInformation, error) {
+func ReadClientInformation(file string) (ClientRegistration, error) {
 	if isFileOrFolderExisting(file) {
-		clientInformation := ClientInformation{}
+		clientInformation := ClientRegistration{}
 		content, _ := os.ReadFile(ClientInfoFileDestination())
 		err := json.Unmarshal(content, &clientInformation)
 		check(err)
 		return clientInformation, nil
 	}
-	return ClientInformation{}, errors.New("no ClientInformation exist")
+	return ClientRegistration{}, errors.New("no ClientRegistration exist")
 }
 
 // TODO: check if this is a useful utility function, or if if can be decomposed

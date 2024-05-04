@@ -8,7 +8,7 @@ import (
 )
 
 // TODO: Determine if this needs safe String() and GoString() methods
-type ClientInformation struct {
+type ClientRegistration struct {
 	AccessTokenExpiresAt  time.Time
 	AccessToken           string
 	ClientId              string
@@ -28,9 +28,9 @@ func ClientInfoFileDestination() string {
 	return homeDir + "/.aws/sso/cache/access-token.json"
 }
 
-// TODO: combine with ClientInformation (file these together?)
+// TODO: combine with ClientRegistration (file these together?)
 // Should use iTimer for testability? (Barely needs it)
-func (ati ClientInformation) isExpired() bool {
+func (ati ClientRegistration) isExpired() bool {
 	if ati.AccessTokenExpiresAt.Before(time.Now()) {
 		return true
 	}
@@ -38,7 +38,7 @@ func (ati ClientInformation) isExpired() bool {
 }
 
 // TODO: this looks a lot like the first line of `handleOutdatedAccessToken` are these methods on token_file?
-func generateCreateTokenInput(clientInformation *ClientInformation) ssooidc.CreateTokenInput {
+func generateCreateTokenInput(clientInformation *ClientRegistration) ssooidc.CreateTokenInput {
 	return ssooidc.CreateTokenInput{
 		ClientId:     &clientInformation.ClientId,
 		ClientSecret: &clientInformation.ClientSecret,

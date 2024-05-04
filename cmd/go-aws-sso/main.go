@@ -225,7 +225,7 @@ func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 }
 
 // TODO: put this together with the sso_client
-func retryWithNewClientCreds(sc *SSOClient, startUrl string, promptSelector Prompt) (ClientInformation, *sso.AccountInfo) {
+func retryWithNewClientCreds(sc *SSOClient, startUrl string, promptSelector Prompt) (ClientRegistration, *sso.AccountInfo) {
 	err := os.Remove(ClientInfoFileDestination())
 	check(err)
 	clientInformation := sc.ProcessClientInformation(startUrl)

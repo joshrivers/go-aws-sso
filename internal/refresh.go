@@ -64,7 +64,7 @@ func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 	zap.S().Infof("Credentials expire at: %s\n", time.Unix(*roleCredentials.RoleCredentials.Expiration/1000, 0))
 }
 
-func retryWithNewClientCreds(sc *SSOClient, startUrl string) (ClientInformation, *sso.AccountInfo) {
+func retryWithNewClientCreds(sc *SSOClient, startUrl string) (ClientRegistration, *sso.AccountInfo) {
 	osErr := os.Remove(ClientInfoFileDestination())
 	check(osErr)
 	clientInformation := sc.ProcessClientInformation(startUrl)

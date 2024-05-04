@@ -63,8 +63,9 @@ var AwsRegions = []string{
 // TODO: simplifiy/localize interfaces (ssooidciface.SSOOIDCAPI and ssoiface.SSOAPI)
 
 type SSOClient struct {
-	SsoClient  ssoiface.SSOAPI
-	OidcClient ssooidciface.SSOOIDCAPI
+	SsoClient         ssoiface.SSOAPI
+	OidcClient        ssooidciface.SSOOIDCAPI
+	RegistrationState *ClientRegistration
 }
 
 func NewSSOClient(region string) *SSOClient {
@@ -81,30 +82,31 @@ func NewSSOClient(region string) *SSOClient {
 	}
 }
 
-// ProcessClientInformation tries to read available ClientInformation.
-// If no ClientInformation is available, it creates new ones and writes this information to disk
+// ProcessClientInformation tries to read available ClientRegistration.
+// If no ClientRegistration is available, it creates new ones and writes this information to disk
 // If the start url is overridden and differs from the previous one, a new Client is registered for the given start url.
-// When the ClientInformation.AccessToken is expired, it starts retrieving a new AccessToken
+// When the ClientRegistration.AccessToken is expired, it starts retrieving a new AccessToken
 // TODO: use sso_client as receiver
 // QUESTION: does sso_client receiver know about starturl? Profile?
 // Does ReadOrCreateToken
-func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation {
+func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientRegistration {
 	if isAuthorizationFlowLocked() {
 		zap.S().Fatal(lockedAuthFlowMsg)
 	}
 
 	clientInformation, err := ReadClientInformation(ClientInfoFileDestination())
+	sc.RegistrationState = &clientInformation
 	// IF READ fails, or if contained data does not match current parameters, rebuild token file
 	if err != nil || clientInformation.StartUrl != startUrl {
 		lockAuthorizationFlow()
 		defer unlockAuthorizationFlow()
 		zap.S().Debugf("Encountered error while reading client information: %s", err)
-		var clientInfoPointer *ClientInformation
-		clientInfoPointer = sc.registerClient(startUrl)
-		clientInfoPointer = sc.retrieveToken(Time{}, clientInfoPointer)
-		WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
-		clientInformation = *clientInfoPointer
-	} else if clientInformation.isExpired() {
+		//var clientInfoPointer *ClientRegistration
+		sc.RegistrationState = sc.registerClient(startUrl)
+		sc.RegistrationState = sc.retrieveToken(Time{})
+		WriteStructToFile(sc.RegistrationState, ClientInfoFileDestination())
+		//clientInformation = *clientInfoPointer
+	} else if sc.RegistrationState.isExpired() {
 		if isAuthorizationFlowLocked() {
 			//TODO: should this wait for lock resolution?
 			zap.S().Fatal(lockedAuthFlowMsg)
@@ -112,33 +114,36 @@ func (sc *SSOClient) ProcessClientInformation(startUrl string) ClientInformation
 			lockAuthorizationFlow()
 			defer unlockAuthorizationFlow()
 			zap.S().Info("AccessToken expired. Start retrieving a new AccessToken")
-			clientInformation = sc.handleOutdatedAccessToken(clientInformation, startUrl)
+			clientInformation = sc.handleOutdatedAccessToken(startUrl)
+			sc.RegistrationState = &clientInformation
 		}
 	}
-	return clientInformation
+	return *sc.RegistrationState
 }
 
 // TODO: this and `registerClient` are nearly the same
 // Is this an sso_client function or a token_file function
-func (sc *SSOClient) handleOutdatedAccessToken(clientInformation ClientInformation, startUrl string) ClientInformation {
-	registerClientOutput := ssooidc.RegisterClientOutput{ClientId: &clientInformation.ClientId, ClientSecret: &clientInformation.ClientSecret}
-	clientInformation.DeviceCode = *sc.startDeviceAuthorization(&registerClientOutput, startUrl).DeviceCode
-	var clientInfoPointer *ClientInformation
-	clientInfoPointer = sc.retrieveToken(Time{}, &clientInformation)
+func (sc *SSOClient) handleOutdatedAccessToken(startUrl string) ClientRegistration {
+	registerClientOutput := ssooidc.RegisterClientOutput{
+		ClientId:     &sc.RegistrationState.ClientId,
+		ClientSecret: &sc.RegistrationState.ClientSecret}
+	sc.RegistrationState.DeviceCode = *sc.startDeviceAuthorization(&registerClientOutput, startUrl).DeviceCode
+	var clientInfoPointer *ClientRegistration
+	clientInfoPointer = sc.retrieveToken(Time{})
 	WriteStructToFile(clientInfoPointer, ClientInfoFileDestination())
 	return *clientInfoPointer
 }
 
 // TODO: this and `handleOutdatedAccessToken` are nearly the same
 // Is this an sso_client function or a token_file function
-func (sc *SSOClient) registerClient(startUrl string) *ClientInformation {
+func (sc *SSOClient) registerClient(startUrl string) *ClientRegistration {
 	rci := ssooidc.RegisterClientInput{ClientName: aws.String(clientName), ClientType: aws.String(clientType)}
 	rco, err := sc.OidcClient.RegisterClient(&rci)
 	check(err)
 
 	sdao := sc.startDeviceAuthorization(rco, startUrl)
 
-	return &ClientInformation{
+	return &ClientRegistration{
 		ClientId:     *rco.ClientId,
 		ClientSecret: *rco.ClientSecret,
 		//TODO: debug this? It looks like rco.ClientSecretExpiresAt isnt a string?
@@ -163,8 +168,8 @@ func (sc *SSOClient) startDeviceAuthorization(rco *ssooidc.RegisterClientOutput,
 // Waits for token sucess from the browser
 // Crashes the app if the token is not retrieved before timeout
 // QUESTION: What are the other errors?
-func (sc *SSOClient) retrieveToken(timer Timer, info *ClientInformation) *ClientInformation {
-	input := generateCreateTokenInput(info)
+func (sc *SSOClient) retrieveToken(timer Timer) *ClientRegistration {
+	input := generateCreateTokenInput(sc.RegistrationState)
 	for {
 		cto, err := sc.OidcClient.CreateToken(&input)
 		if err != nil {
@@ -179,11 +184,11 @@ func (sc *SSOClient) retrieveToken(timer Timer, info *ClientInformation) *Client
 				}
 			}
 		} else {
-			info.AccessToken = *cto.AccessToken
+			sc.RegistrationState.AccessToken = *cto.AccessToken
 			// TODO: determine if there is a more correct way of token expiration handling
 			// Why does this not use cto.ExpiresIn ?
-			info.AccessTokenExpiresAt = timer.Now().Add(time.Hour*8 - time.Minute*5)
-			return info
+			sc.RegistrationState.AccessTokenExpiresAt = timer.Now().Add(time.Hour*8 - time.Minute*5)
+			return sc.RegistrationState
 		}
 	}
 }

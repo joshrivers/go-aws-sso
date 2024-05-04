@@ -13,7 +13,7 @@ import (
 )
 
 // TODO: Differentiate sso_client from UI
-func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector conui.Prompt) *sso.RoleInfo {
+func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientRegistration, ssoClient ssoiface.SSOAPI, selector conui.Prompt) *sso.RoleInfo {
 
 	// TODO: implement on sso_client
 	lari := &sso.ListAccountRolesInput{AccountId: accountInfo.AccountId, AccessToken: &clientInformation.AccessToken}
@@ -38,7 +38,7 @@ func RetrieveRoleInfo(accountInfo *sso.AccountInfo, clientInformation ClientInfo
 }
 
 // TODO: Differentiate sso_client from UI
-func RetrieveAccountInfo(clientInformation ClientInformation, ssoClient ssoiface.SSOAPI, selector conui.Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
+func RetrieveAccountInfo(clientInformation ClientRegistration, ssoClient ssoiface.SSOAPI, selector conui.Prompt) (*sso.AccountInfo, awserr.RequestFailure) {
 	var maxSize int64 = 1000 // default is 20, but sometimes you have more accounts available ;-)
 	// TODO: use a pager
 	// TODO: implement on sso_client

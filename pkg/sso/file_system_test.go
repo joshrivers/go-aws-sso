@@ -29,7 +29,7 @@ func Test_isFileExisting(t *testing.T) {
 
 func TestWriteClientInfoToFile(t *testing.T) {
 	type args struct {
-		information *ClientInformation
+		information *ClientRegistration
 		dest        string
 	}
 	tests := []struct {
@@ -37,7 +37,7 @@ func TestWriteClientInfoToFile(t *testing.T) {
 		args args
 	}{
 		{name: "Should write client info to file", args: args{
-			information: &ClientInformation{
+			information: &ClientRegistration{
 				AccessTokenExpiresAt:  time.Time{},
 				AccessToken:           "dummy",
 				ClientId:              "dummy",
@@ -49,7 +49,7 @@ func TestWriteClientInfoToFile(t *testing.T) {
 			dest: createTempFile(),
 		}},
 		{name: "Should write client info to file even when the parent folder doesn't exist", args: args{
-			information: &ClientInformation{
+			information: &ClientRegistration{
 				AccessTokenExpiresAt:  time.Time{},
 				AccessToken:           "dummy",
 				ClientId:              "dummy",
@@ -73,7 +73,7 @@ func TestWriteClientInfoToFile(t *testing.T) {
 				t.Errorf("Something went wrong while opening the file: %q,", err)
 			}
 
-			got := ClientInformation{}
+			got := ClientRegistration{}
 			content, _ := os.ReadFile(tt.args.dest)
 			err = json.Unmarshal(content, &got)
 			if err != nil {
