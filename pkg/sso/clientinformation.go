@@ -7,15 +7,16 @@ import (
 	"time"
 )
 
+// TODO: Determine if this needs safe String() and GoString() methods
 type ClientInformation struct {
-	AccessTokenExpiresAt    time.Time
-	AccessToken             string
-	ClientId                string
-	ClientSecret            string
-	ClientSecretExpiresAt   string
-	DeviceCode              string
-	VerificationUriComplete string
-	StartUrl                string
+	AccessTokenExpiresAt  time.Time
+	AccessToken           string
+	ClientId              string
+	ClientSecret          string
+	ClientSecretExpiresAt string
+	DeviceCode            string
+	//VerificationUriComplete string
+	StartUrl string
 }
 
 // TODO: does this belong in file_system? Somewhere else?

@@ -139,12 +139,13 @@ func (sc *SSOClient) registerClient(startUrl string) *ClientInformation {
 	sdao := sc.startDeviceAuthorization(rco, startUrl)
 
 	return &ClientInformation{
-		ClientId:                *rco.ClientId,
-		ClientSecret:            *rco.ClientSecret,
-		ClientSecretExpiresAt:   strconv.FormatInt(*rco.ClientSecretExpiresAt, 10),
-		DeviceCode:              *sdao.DeviceCode,
-		VerificationUriComplete: *sdao.VerificationUriComplete,
-		StartUrl:                startUrl,
+		ClientId:     *rco.ClientId,
+		ClientSecret: *rco.ClientSecret,
+		//TODO: debug this? It looks like rco.ClientSecretExpiresAt isnt a string?
+		ClientSecretExpiresAt: strconv.FormatInt(*rco.ClientSecretExpiresAt, 10),
+		DeviceCode:            *sdao.DeviceCode,
+		//VerificationUriComplete: *sdao.VerificationUriComplete,
+		StartUrl: startUrl,
 	}
 }
 
@@ -179,6 +180,8 @@ func (sc *SSOClient) retrieveToken(timer Timer, info *ClientInformation) *Client
 			}
 		} else {
 			info.AccessToken = *cto.AccessToken
+			// TODO: determine if there is a more correct way of token expiration handling
+			// Why does this not use cto.ExpiresIn ?
 			info.AccessTokenExpiresAt = timer.Now().Add(time.Hour*8 - time.Minute*5)
 			return info
 		}
