@@ -40,7 +40,7 @@ func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 			zap.S().Info("Nothing to refresh yet")
 			accountInfo, awsErr := RetrieveAccountInfo(sc, conui.NewPrompter())
 			if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
-				accountInfo = retryWithNewClientCreds(sc, startUrl)
+				accountInfo = RetryWithNewClientCreds(sc, startUrl)
 			}
 			roleInfo := RetrieveRoleInfo(accountInfo, sc, conui.NewPrompter())
 			roleName = roleInfo.RoleName
@@ -64,7 +64,7 @@ func RefreshCredentials(sc *SSOClient, context *cli.Context) {
 	zap.S().Infof("Credentials expire at: %s\n", time.Unix(*roleCredentials.RoleCredentials.Expiration/1000, 0))
 }
 
-func retryWithNewClientCreds(sc *SSOClient, startUrl string) *sso.AccountInfo {
+func RetryWithNewClientCreds(sc *SSOClient, startUrl string) *sso.AccountInfo {
 	osErr := os.Remove(ClientInfoFileDestination())
 	check(osErr)
 	sc.ProcessClientInformation(startUrl)

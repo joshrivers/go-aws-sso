@@ -197,18 +197,20 @@ func readConfigFile(flags []cli.Flag) cli.BeforeFunc {
 func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 
 	startUrl := context.String("start-url")
-	clientInformation := sc.ProcessClientInformation(startUrl)
+	sc.ProcessClientInformation(startUrl)
 
 	accountInfo, awsErr := RetrieveAccountInfo(sc, promptSelector)
 	if awsErr != nil && awsErr.StatusCode() == 401 { // unauthorized
-		clientInformation, accountInfo = retryWithNewClientCreds(sc, startUrl, promptSelector)
+		accountInfo = RetryWithNewClientCreds(sc, startUrl)
 	}
 
 	roleInfo := RetrieveRoleInfo(accountInfo, sc, promptSelector)
 	SaveUsageInformation(accountInfo, roleInfo)
 
 	// TODO: is this needed if no-persist?
-	rci := &sso.GetRoleCredentialsInput{AccountId: accountInfo.AccountId, RoleName: roleInfo.RoleName, AccessToken: &clientInformation.AccessToken}
+	rci := &sso.GetRoleCredentialsInput{
+		AccountId: accountInfo.AccountId, RoleName: roleInfo.RoleName,
+		AccessToken: &sc.RegistrationState.AccessToken}
 	roleCredentials, err := sc.SsoClient.GetRoleCredentials(rci)
 	check(err)
 
@@ -222,16 +224,6 @@ func start(sc *SSOClient, context *cli.Context, promptSelector Prompt) {
 		WriteAWSCredentialsFile(&template, context.String("profile"))
 	}
 
-}
-
-// TODO: put this together with the sso_client
-func retryWithNewClientCreds(sc *SSOClient, startUrl string, promptSelector Prompt) (ClientRegistration, *sso.AccountInfo) {
-	err := os.Remove(ClientInfoFileDestination())
-	check(err)
-	clientInformation := sc.ProcessClientInformation(startUrl)
-	accountInfo, awsErr := RetrieveAccountInfo(sc, promptSelector)
-	check(awsErr)
-	return clientInformation, accountInfo
 }
 
 func check(err error) {
